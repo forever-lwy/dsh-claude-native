@@ -1,6 +1,7 @@
+import { assertUsableApiKey } from './host-compat.js'
 import type { Context } from '@deepseek-ai/cordis'
 import Anthropic, { type ClientOptions } from '@anthropic-ai/sdk'
-import { assertUsableApiKey, attributionHeaders, LlmError } from '@deepseek-ai/dsh-llm'
+import { attributionHeaders, LlmError } from '@deepseek-ai/dsh-llm'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import { launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment'
 import { MAX_TIMEOUT_MS, normalizeBaseURL, type ClaudeProfile } from './config.js'

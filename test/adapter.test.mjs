@@ -186,5 +186,5 @@ test('images in user turns and tool results are sent as native base64 blocks', a
   const messages = server.requests[0].body.messages
   assert.deepEqual(messages[0].content[0], { type: 'image', source: { type: 'base64', media_type: 'image/png', data: png.toString('base64') } })
   assert.equal(messages[2].content[0].content[1].type, 'image')
-  assert.deepEqual(targets[0], { width: 8000, height: 4000, maxBytes: 3_750_000 })
+  assert.deepEqual(targets[0], { width: 8000, height: 4000, maxBytes: 3_750_000, maxImageBytes: 3_750_000, imageTargetBytes: 3_750_000 })
 })

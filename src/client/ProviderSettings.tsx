@@ -94,7 +94,7 @@ export function ProviderSettingsPage({ read, discover, save, useRemoteAccess, t 
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [loadError, setLoadError] = useState(false)
   const [reload, setReload] = useState(0)
-  const operation = useRef<AbortController>()
+  const operation = useRef<AbortController | undefined>(undefined)
 
   const adopt = (value: ClaudeSettingsView) => {
     setSnapshot(value)

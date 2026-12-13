@@ -45,7 +45,13 @@ export interface TranslatedConversation {
 /** Anthropic image limits: 5 MB per image, 8000 px per edge. Leave room for base64-safe re-encoding. */
 export declare const MAX_IMAGE_BYTES = 3750000;
 export declare const MAX_IMAGE_EDGE = 8000;
-export declare function claudeImageTarget(image: ImageAttachmentRef): ImageRequestTarget;
+export declare function claudeImageTarget(image: ImageAttachmentRef): {
+    width: number;
+    height: number;
+    maxBytes: number;
+    maxImageBytes: number;
+    imageTargetBytes: number;
+};
 export declare function jsonEqual(left: unknown, right: unknown): boolean;
 /** Which server tool a native block depends on; undefined means it needs none. */
 export declare function serverToolOf(block: {

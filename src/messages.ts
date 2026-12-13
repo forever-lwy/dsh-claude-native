@@ -40,10 +40,12 @@ export interface TranslatedConversation { system: Anthropic.Beta.BetaTextBlockPa
 export const MAX_IMAGE_BYTES = 3_750_000
 export const MAX_IMAGE_EDGE = 8000
 
-export function claudeImageTarget(image: ImageAttachmentRef): ImageRequestTarget {
+export function claudeImageTarget(image: ImageAttachmentRef) {
   const scale = Math.min(1, MAX_IMAGE_EDGE / Math.max(image.width, image.height))
+  // DSH 0.2 uses maxBytes; 0.3 separates the hard limit and preferred target.
+  const maxBytes = Math.min(image.bytes, MAX_IMAGE_BYTES)
   return { width: Math.max(1, Math.floor(image.width * scale)), height: Math.max(1, Math.floor(image.height * scale)),
-    maxBytes: Math.min(image.bytes, MAX_IMAGE_BYTES) }
+    maxBytes, maxImageBytes: maxBytes, imageTargetBytes: maxBytes }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

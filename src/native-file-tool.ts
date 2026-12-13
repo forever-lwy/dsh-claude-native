@@ -1,3 +1,4 @@
+import { registerFileTool } from './host-compat.js'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { FileAttachmentRef, ImageAttachmentRef, ImageMediaType } from '@deepseek-ai/dsh-attachment'
@@ -129,9 +130,6 @@ export function registerNativeFileTool(ctx: Context, options: NativeFileToolOpti
       return { version: 1 as const, kind: type.kind, name, attachment: attachment as unknown as JsonValue }
     },
   })
-  // 0.2.2 step admission replaces prompt filtering: a disabled conversation
-  // never sees the tool in its declarations or dispatch.
-  ctx.tools.register(definition, {
-    when: ({ agent, modelSelection }) => eligible(agent, modelSelection.provider, modelSelection.model) !== undefined,
-  })
+  registerFileTool(ctx.tools, definition, (agent, selection) =>
+    eligible(agent, selection.provider, selection.model) !== undefined)
 }

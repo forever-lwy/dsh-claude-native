@@ -1,5 +1,7 @@
 # dsh-claude-native
 
+**版本 0.2.7 要求 DeepSeek Harness `>=0.4.0-rc.2`。** 使用旧版 DSH 时请保留已安装的插件版本。
+
 DeepSeek Harness（dsh）的 Anthropic Claude 原生供应商插件。直接用官方 `@anthropic-ai/sdk`（固定 `0.137.0`）调用 Messages API 流式接口，在 **设置 → 模型** 的 **Claude（原生）** 卡片中配置连接、模型容量与思考档位。适用于官方 API，也适用于提供 Anthropic 原生协议的中转站。
 
 `0.2.6` 支持 DSH `0.3.0-rc.1` 的凭据校验、会话记录、工具注册和图片字节限制接口，仍可用于 `0.2.2-rc.5`。
@@ -84,7 +86,7 @@ YAML 示例：[中转站](examples/relay.yaml)、[进阶字段](examples/advance
 - 非 PDF 文件仍按 dsh 默认方式提供本地路径，由模型用文件工具读取。
 - rc.5 模型页没有供应商编辑器覆盖插槽：插件用 CSS 隐藏 Claude 卡片上宿主无法使用的“编辑”按钮。宿主类名属于 rc.5，升级 dsh 后需重新核对。
 - 使用 `anthropic-version: 2023-06-01`（SDK 0.x 默认）。可在设置中改为 `2026-10-21`；该版本拒绝所有 `temperature`，插件默认也不发送。
-- 未做真实 API 调用验证；协议测试使用离线 SSE 夹具和真实 SDK、真实 0.2.2-rc.5 `LlmRuntime` / 设置持久化。
+- 未做真实 API 调用验证；协议测试使用离线 SSE 夹具和真实 SDK、真实 0.4.0-rc.2 `LlmRuntime` / 设置持久化。
 
 ## 开发
 

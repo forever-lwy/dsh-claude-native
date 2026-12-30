@@ -1,14 +1,18 @@
+import { ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
+import { createSession } from './session-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { posix } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { createUserMessage, ToolCallId } from '@deepseek-ai/dsh-llm'
-import { appendPluginRecord, SessionId, SessionStore } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { appendPluginRecord, SessionStore } from '@deepseek-ai/dsh-session-store'
+import { PersistedSessionDataService } from '@deepseek-ai/dsh-session-data-persisted'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { ToolRuntime } from '@deepseek-ai/dsh-tools'
 import { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { registerClaudeChatControls } from '../lib/chat-controls.js'
 import { readChatChoices } from '../lib/chat-remote.js'
 import { defaultProfile, presetModel } from '../lib/config.js'
@@ -23,16 +27,17 @@ const signal = () => new AbortController().signal
 
 async function fixture() {
   const ctx = new Context()
+  new PersistedSessionDataService(ctx)
   new SessionStore(ctx)
   new SessionProjectionRegistry(ctx)
   const inboxProjection = await ctx.sessionProjections.register(inboxProjectionDefinition)
-  const session = ctx.sessions.create(SessionId(`claude-chat-${Math.random()}`), { seed: [] })
+  const session = await createSession(ctx, SessionId(`claude-chat-${Math.random()}`), { seed: [] })
   const profile = defaultProfile()
   profile.models.push({ ...presetModel('claude-haiku-4-5'), webTools: 'none' })
   let flushes = 0
   ctx.on('session/flush', () => { flushes++ })
   ctx.provide('typert', { remotes: { register() { return async () => {} } } })
-  const agent = { id: session.id, session, status: 'idle' }
+  const agent = { model: { current: () => agent.options }, id: session.id, session, status: 'idle' }
   agent.inbox = new ReactLoopInbox(inboxProjection.readerFor(session), session, { emit() {} })
   ctx.provide('sessionController', {
     async resolveAgent(id) { return id === session.id ? { agent } : { error: new Error('wrong session') } },
@@ -150,9 +155,11 @@ test('local-only PDF uploads retain their mode alongside native uploads and enab
 async function toolFixture(t, { choices = { nativeFiles: true, webSearch: false, webFetch: false }, data = Buffer.from('%PDF-1.7\nraw\u0000'), path = '/workspace/report.pdf' } = {}) {
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
-  new SystemPrompt(ctx, {})
+  new PersistedSessionDataService(ctx)
+  new SessionProjectionRegistry(ctx)
+  await ctx.plugin(SystemPrompt, {})
   new ToolRuntime(ctx)
-  await ctx.plugin(NativeToolExecutor)
+  await ctx.plugin(NativeToolRegistry)
   const entries = new Map([[path, { bytes: data, version: 'v1', type: 'file' }]])
   const reads = [], saved = []
   ctx.provide('fs', {
@@ -168,16 +175,13 @@ async function toolFixture(t, { choices = { nativeFiles: true, webSearch: false,
     async saveImage({ data, mediaType, name }) { saved.push({ kind: 'image', data: Buffer.from(data), mediaType }); return { ...ref(data), mediaType, width: 1, height: 1, name } },
   })
   const profile = defaultProfile()
-  const agent = { options: { provider, model }, session: { id: 's', header: { cwd: '/workspace' }, requestHeader: () => ({ config: agent.options }) } }
+  const agent = { model: { current: () => agent.options }, options: { provider, model }, session: { id: 's', header: { cwd: '/workspace' }, requestHeader: () => ({ config: agent.options }) } }
   registerNativeFileTool(ctx, { profile: () => profile, choices: () => choices })
-  // 0.2.2: resolve the step's admitted tools from the route, then run the batch.
-  const resolveTools = () => ctx.tools.resolve({ agent, modelSelection: { ...agent.options }, signal: new AbortController().signal })
+  const resolveTools = () => ToolStep.capture(ctx.tools, agent)
   const call = async (args = { path }) => {
-    const toolSet = await resolveTools()
-    try {
-      const batch = await ctx.tools.execute({ calls: [{ type: 'tool-call', id: 'c1', name: CLAUDE_NATIVE_FILE_TOOL, arguments: JSON.stringify(args) }], agent, signal: new AbortController().signal, toolSet })
-      return batch.results[0].result
-    } finally { toolSet.dispose() }
+    const toolStep = resolveTools()
+    const batch = await ctx.tools.execute({ calls: [{ type: 'tool-call', id: 'c1', name: CLAUDE_NATIVE_FILE_TOOL, arguments: JSON.stringify(args) }], agent, signal: new AbortController().signal, toolStep })
+    return batch.results[0].result
   }
   return { ctx, call, resolveTools, saved, reads, entries, agent, setChoices: value => { choices = value } }
 }
@@ -211,8 +215,7 @@ test('step admission shows the attach tool only while native files are on for a 
   const f = await toolFixture(t)
   f.ctx.tools.register(defineTool({ name: 'unrelated', description: 'Unrelated', parameters: {}, output: { schema: { type: 'boolean' }, render: () => [] }, async execute() { return true } }))
   const names = async () => {
-    const toolSet = await f.resolveTools()
-    try { return f.ctx.tools.schemas(f.agent, toolSet).map(tool => tool.name) } finally { toolSet.dispose() }
+    return f.resolveTools().declarations.map(tool => tool.name)
   }
   assert.ok((await names()).includes(CLAUDE_NATIVE_FILE_TOOL))
   f.setChoices({ nativeFiles: false, webSearch: false, webFetch: false })
